@@ -1,0 +1,33 @@
+#!/bin/bash
+
+COMMIT_MSG_FILE=$1
+COMMIT_SOURCE=$2
+
+# ---- Modify first commit message on feature branches ----
+BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+
+# Check if HEAD exists on any OTHER branch (meaning we haven't made unique commits yet)
+# This works regardless of which branch we branched from
+# Exclude: current branch (*), detached HEAD, and remote tracking of current branch
+OTHER_BRANCHES=$(git branch -a --contains HEAD 2>/dev/null | grep -v "^\*" | grep -v "HEAD detached" | grep -v "remotes/[^/]*/$(git rev-parse --abbrev-ref HEAD)" | wc -l)
+
+# If other branches contain HEAD, this will be the first unique commit on our branch
+# Only applies to JIRA-style branch names (e.g., ABC-123-description)
+if [ "$OTHER_BRANCHES" -gt 0 ]; then
+    if [[ "$BRANCH_NAME" =~ ^([A-Za-z]+-[0-9]+)-(.*)$ ]]; then
+        JIRA_KEY="${BASH_REMATCH[1]}"
+        DESCRIPTION="${BASH_REMATCH[2]}"
+        DESCRIPTION_FORMATTED=$(echo "$DESCRIPTION" | tr '-' ' ')
+        echo "$JIRA_KEY $DESCRIPTION_FORMATTED" > "$COMMIT_MSG_FILE"
+    fi
+fi
+
+
+REPO_HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
+HOOK_NAME="prepare-commit-msg"
+
+for hook in "$REPO_HOOKS_DIR/$HOOK_NAME"; do
+    [ -f "$hook" ] || continue
+    [ -x "$hook" ] || continue
+    "$hook" "$@" || exit 1
+done

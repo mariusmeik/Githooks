@@ -1,0 +1,10 @@
+#!/bin/bash
+
+REPO_HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
+HOOK_NAME="pre-push"
+
+for hook in "$REPO_HOOKS_DIR/$HOOK_NAME"; do
+    [ -f "$hook" ] || continue
+    [ -x "$hook" ] || continue
+    "$hook" "$@" || exit 1
+done
